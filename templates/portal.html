@@ -92,10 +92,10 @@
         {% if history %}
           <div class="portal-record-list">
             {% for record in history %}
-            <article class="portal-record{% if record.emergency_triggered %} portal-record-alert{% endif %}">
+            <article class="portal-record portal-symptom-record{% if record.emergency_triggered %} portal-record-alert{% endif %}">
               <div><strong>{{ record.created_at.strftime('%b %d, %Y · %H:%M') }}</strong>
                 <p>{% for key in record.symptoms %}{{ symptoms.get(key, key) }}{% if not loop.last %}, {% endif %}{% endfor %} · Severity {{ record.severity }}/10</p>
-                <p>{{ record.outcome }}</p>
+                <p class="portal-guidance">{{ record.outcome }}</p>
               </div>
               {% if record.emergency_triggered %}<span class="portal-badge badge-alert">Emergency pathway</span>{% endif %}
             </article>
@@ -110,7 +110,8 @@
       <section class="portal-panel">
         <div class="portal-notice">
           Files are stored outside the public static directory and only you can access them.
-          PDF text extraction is best-effort; images are stored without OCR. CareAI does not interpret report findings.
+          PDF text extraction and English OCR for PNG/JPEG images are supported.
+          CareAI extracts text only and does not interpret medical findings.
         </div>
         <form method="post" enctype="multipart/form-data" class="portal-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -146,17 +147,37 @@
       {% if selected_report %}
       <section class="portal-panel">
         <h2>{{ selected_report.original_filename }}</h2>
-        <p class="portal-muted">Extracted text only—not an interpretation, diagnosis, or verified test result.</p>
+        <p class="portal-muted">
+          Extracted text only — not an interpretation, diagnosis, or verified test result.
+        </p>
+
         {% if selected_report.extracted_text %}
           <pre class="extracted-report-text">{{ selected_report.extracted_text }}</pre>
-        {% else %}
-          <div class="portal-empty">No text was extracted. Images are stored as-is; OCR is not configured.</div>
-        {% endif %}
-        <p class="portal-muted">AI explanation is not available in this prototype.</p>
-      </section>
-      {% endif %}
 
-      {% elif module == "doctors" %}
+        {% elif selected_report.extraction_status == "ocr_failed" %}
+          <div class="portal-empty">
+            OCR could not process this image. Your original report is safely stored.
+          </div>
+
+        {% elif selected_report.extraction_status == "no_text_found" %}
+          <div class="portal-empty">
+            No readable text was found in this report. Your original file is available for download.
+          </div>
+
+        {% else %}
+          <div class="portal-empty">
+            No text could be extracted from this report. Your original file is safely stored.
+          </div>
+        {% endif %}
+
+        <p class="portal-muted">
+          Automatic medical interpretation is not available. Always consult a qualified healthcare professional for interpretation of your results.
+        </p>
+
+        </section>
+        {% endif %}
+
+        {% elif module == "doctors" %}
       <section class="portal-panel">
         <div class="portal-notice portal-notice-warning">
           All listings below are explicitly fictional demo records. There is no live provider directory,

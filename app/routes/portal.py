@@ -30,9 +30,7 @@ from app.models import (
     PatientProfile,
     SymptomSession,
 )
-from app.services import safety_service
-
-
+from app.services import ocr_service, safety_service, symptom_guidance_service
 portal_bp = Blueprint("portal", __name__)
 
 SYMPTOMS = {
@@ -154,10 +152,14 @@ def symptoms():
         if emergency:
             outcome = safety_service.emergency_reply(current_user.preferred_language)
         else:
-            outcome = (
-                "Educational information only: this prototype cannot interpret symptoms "
-                "or suggest a diagnosis. If symptoms are severe, worsening, persistent, or "
-                "concerning, contact a qualified healthcare professional."
+            outcome = symptom_guidance_service.build_symptom_guidance(
+                selected=selected,
+                symptom_labels=SYMPTOMS,
+                duration=duration,
+                duration_labels=DURATION_LABELS,
+                severity=severity,
+                age_range=age_range,
+                age_labels=AGE_LABELS,
             )
         record = SymptomSession(
             user_id=current_user.id,
@@ -243,12 +245,26 @@ def reports():
             except PdfReadError:
                 flash("The PDF could not be read. Check the file and try again.", "error")
                 return redirect(url_for("portal.reports"))
-        elif suffix in {".png"} and not content.startswith(b"\x89PNG\r\n\x1a\n"):
+        
+        elif suffix == ".png" and not content.startswith(b"\x89PNG\r\n\x1a\n"):
             flash("The selected file is not a valid PNG image.", "error")
             return redirect(url_for("portal.reports"))
         elif suffix in {".jpg", ".jpeg"} and not content.startswith(b"\xff\xd8\xff"):
             flash("The selected file is not a valid JPEG image.", "error")
             return redirect(url_for("portal.reports"))
+
+        if suffix in {".png", ".jpg", ".jpeg"}:
+            try:
+                extracted_text = ocr_service.extract_image_text(content)
+                status = "text_extracted" if extracted_text else "no_text_found"
+            except ValueError:
+                flash("The image is invalid or could not be processed.", "error")
+                return redirect(url_for("portal.reports"))
+            except Exception:
+                current_app.logger.exception("Medical report OCR failed.")
+                extracted_text = None
+                status = "ocr_failed"
+
 
         stored_filename = f"{uuid.uuid4().hex}{suffix}"
         directory = _private_upload_directory()

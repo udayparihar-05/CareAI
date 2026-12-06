@@ -342,3 +342,107 @@ def test_demo_seed_command_is_idempotent(app):
     assert "already exist" in second.output
     with app.app_context():
         assert len(db.session.scalars(select(Doctor)).all()) == 3
+
+def test_png_report_uses_ocr_and_saves_extracted_text(app, client, tmp_path):
+    from PIL import Image
+
+    create_account(app, client, "report-png@example.com")
+    image_buffer = BytesIO()
+    Image.new("RGB", (100, 50), "white").save(image_buffer, format="PNG")
+
+    with patch(
+        "app.routes.portal._private_upload_directory",
+        return_value=tmp_path,
+    ), patch(
+        "app.routes.portal.ocr_service.extract_image_text",
+        return_value="Hemoglobin: 13.5 g/dL",
+    ) as mock_ocr:
+        response = client.post(
+            "/reports",
+            data={"report": (BytesIO(image_buffer.getvalue()), "report.png")},
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+
+    assert response.status_code == 200
+    mock_ocr.assert_called_once()
+
+    with app.app_context():
+        report = db.session.scalar(
+            select(MedicalReport).where(
+                MedicalReport.original_filename == "report.png"
+            )
+        )
+        assert report is not None
+        assert report.extraction_status == "text_extracted"
+        assert report.extracted_text == "Hemoglobin: 13.5 g/dL"
+        assert (tmp_path / report.stored_filename).exists()
+
+
+def test_jpeg_report_uses_ocr(app, client, tmp_path):
+    from PIL import Image
+
+    create_account(app, client, "report-jpeg@example.com")
+    image_buffer = BytesIO()
+    Image.new("RGB", (100, 50), "white").save(image_buffer, format="JPEG")
+
+    with patch(
+        "app.routes.portal._private_upload_directory",
+        return_value=tmp_path,
+    ), patch(
+        "app.routes.portal.ocr_service.extract_image_text",
+        return_value="Patient report",
+    ):
+        response = client.post(
+            "/reports",
+            data={"report": (BytesIO(image_buffer.getvalue()), "report.jpg")},
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+
+    assert response.status_code == 200
+
+    with app.app_context():
+        report = db.session.scalar(
+            select(MedicalReport).where(
+                MedicalReport.original_filename == "report.jpg"
+            )
+        )
+        assert report is not None
+        assert report.extraction_status == "text_extracted"
+        assert report.extracted_text == "Patient report"
+
+
+def test_report_is_saved_when_ocr_engine_fails(app, client, tmp_path):
+    from PIL import Image
+
+    create_account(app, client, "report-ocr-failure@example.com")
+    image_buffer = BytesIO()
+    Image.new("RGB", (100, 50), "white").save(image_buffer, format="PNG")
+
+    with patch(
+        "app.routes.portal._private_upload_directory",
+        return_value=tmp_path,
+    ), patch(
+        "app.routes.portal.ocr_service.extract_image_text",
+        side_effect=RuntimeError("Tesseract unavailable"),
+    ):
+        response = client.post(
+            "/reports",
+            data={"report": (BytesIO(image_buffer.getvalue()), "report.png")},
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+
+    assert response.status_code == 200
+
+    with app.app_context():
+        report = db.session.scalar(
+            select(MedicalReport).where(
+                MedicalReport.original_filename == "report.png"
+            )
+        )
+        assert report is not None
+        assert report.extraction_status == "ocr_failed"
+        assert report.extracted_text is None
+        assert (tmp_path / report.stored_filename).exists()

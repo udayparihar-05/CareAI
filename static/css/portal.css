@@ -77,3 +77,27 @@
   .portal-inline-actions form, .portal-inline-actions button { flex: 1; }
   .portal-heading { align-items: flex-start; }
 }
+/* Symptom Checker result cards */
+.portal-symptom-record {
+    align-items: flex-start;
+}
+
+.portal-guidance {
+    margin-top: 12px !important;
+    padding: 14px;
+    border: 1px solid #30334a;
+    border-left: 3px solid #8b78e8;
+    border-radius: 9px;
+    background: #121522;
+    color: #d1d4e4 !important;
+    font-size: .82rem !important;
+    line-height: 1.8 !important;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.portal-record-alert .portal-guidance {
+    border-color: #684035;
+    border-left-color: #e17b5b;
+    background: #211714;
+}
