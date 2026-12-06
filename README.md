@@ -1,177 +1,352 @@
-# CareAI
+# 🩺 CareAI — AI-Powered Healthcare Assistant
 
-CareAI is a Flask healthcare-assistance prototype with patient accounts, a responsive dashboard, persistent private chat, reviewed-source RAG, deterministic symptom safety guidance, private report storage, fictional provider listings, demo booking requests, consent history, and a separate administrator dashboard.
+**An intelligent healthcare assistance prototype powered by Flask, Ollama, and Retrieval-Augmented Generation (RAG).**
 
-CareAI is not a medical service. Its symptom checker is educational and does not diagnose; report text is not interpreted; provider and appointment workflows use clearly fictional demo records and are not connected to real providers. Do not enter identifying information or real patient information.
+CareAI provides a platform for general health information, educational symptom guidance, persistent conversations, reviewed-source medical information retrieval, and patient dashboard functionality.
 
-## Requirements
+> ⚠️ **Medical Disclaimer:** CareAI is an educational prototype, not a medical service. It does not diagnose diseases, interpret medical reports, or replace doctors or emergency services. Do not enter real patient information or personally identifying information.
+
+---
+
+## ✨ Key Features
+
+- **AI Health Assistant:** Conversational health information using locally hosted Ollama models.
+- **RAG-Based Responses:** Retrieves relevant passages from an attributed, reviewed-source knowledge base.
+- **Multilingual Interface:** Supports English, Hindi, and Hinglish.
+- **Emergency Safety Guidance:** Backend rule-based emergency phrase detection.
+- **Medication Safety:** Dedicated safeguards for questions about stopping prescribed medication.
+- **Patient Dashboard:** Account-based dashboard and educational health modules.
+- **Persistent Chat:** Save, access, rename, and delete conversations.
+- **Private Report Storage:** Uploaded reports are stored outside the public static directory.
+- **Demo Healthcare Portal:** Fictional provider listings and demonstration booking requests.
+- **Admin Dashboard:** Separate administrator authentication and management functionality.
+- **Security Features:** Password hashing, CSRF protection, session security, and rate limiting.
+
+## 🛠️ Technology Stack
+
+| Category            | Technology                           |
+| ------------------- | ------------------------------------ |
+| Backend             | Python, Flask                        |
+| Frontend            | HTML5, CSS3, JavaScript              |
+| Database            | SQLite, SQLAlchemy                   |
+| Database Migrations | Flask-Migrate, Alembic               |
+| AI Framework        | Ollama                               |
+| Chat Model          | Qwen 2.5 3B                          |
+| Embedding Model     | all-MiniLM                           |
+| AI Architecture     | Retrieval-Augmented Generation (RAG) |
+| Testing             | Pytest                               |
+| Version Control     | Git, GitHub                          |
+
+## 🧠 RAG Architecture
+
+CareAI uses Retrieval-Augmented Generation to ground its health-information responses in relevant passages from its local knowledge base.
+
+### How it works
+
+1. Curated source documents are ingested.
+2. Documents are divided into smaller passages.
+3. An embedding model converts passages into numerical vectors.
+4. Vectors are stored in the application database.
+5. A user's question is converted into an embedding.
+6. Relevant passages are retrieved using cosine similarity.
+7. Retrieved context is passed to the configured AI model.
+8. The generated response includes source citations when applicable.
+
+### System Workflow
+
+```mermaid
+flowchart TD
+    A[User Question] --> B[Safety Checks]
+    B --> C{Emergency or Medication Concern?}
+    C -->|Yes| D[Rule-Based Safety Response]
+    C -->|No| E[Generate Query Embedding]
+    E --> F[Retrieve Relevant Passages]
+    F --> G{Relevant Sources Found?}
+    G -->|No| H[Knowledge Gap Response]
+    G -->|Yes| I[Ollama AI Model]
+    I --> J[Validate Response]
+    J --> K[Answer with Citations]
+```
+
+**Important:** Emergency and medication safety pathways run before AI retrieval. If no sufficiently relevant knowledge passage is available, CareAI acknowledges the knowledge gap rather than generating an unsupported medical answer.
+
+## 🏗️ Project Structure
+
+```text
+CareAI/
+│
+├── app/
+│   ├── models/
+│   ├── routes/
+│   ├── services/
+│   │   ├── ai_service.py
+│   │   ├── conversation_service.py
+│   │   ├── medical_document_service.py
+│   │   ├── retrieval_service.py
+│   │   └── safety_service.py
+│   │
+│   ├── __init__.py
+│   ├── cli.py
+│   ├── config.py
+│   ├── extensions.py
+│   └── forms.py
+│
+├── knowledge_base/
+│   └── curated_sources.json
+│
+├── migrations/
+│
+├── static/
+│   ├── css/
+│   └── js/
+│
+├── templates/
+│
+├── tests/
+│
+├── .env.example
+├── .gitignore
+├── requirements.txt
+├── README.md
+└── run.py
+```
+
+## ⚙️ Installation and Setup
+
+### Requirements
 
 - Python 3.10 or later
-- Windows PowerShell or a compatible terminal in VS Code
+- Git
+- Ollama
+- Windows PowerShell or VS Code terminal
 
-## Run locally on Windows
+### 1. Clone the repository
 
-Open the project folder in VS Code, then run these PowerShell commands in the integrated terminal:
+```powershell
+git clone https://github.com/udayparihar-05/CareAI.git
+cd CareAI
+```
+
+### 2. Create a virtual environment
 
 ```powershell
 py -3 -m venv .venv
+```
+
+Activate it:
+
+```powershell
 .\.venv\Scripts\Activate.ps1
+```
+
+### 3. Install dependencies
+
+```powershell
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
+```
+
+### 4. Configure environment variables
+
+```powershell
 Copy-Item .env.example .env
 notepad .env
 ```
 
-Configure Ollama locally, then download the models in a VS Code PowerShell terminal:
+Generate a secure secret key:
+
+```powershell
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Add the generated value to `.env`:
+
+```env
+SECRET_KEY=your_generated_secret_key
+AI_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_CHAT_MODEL=qwen2.5:3b
+OLLAMA_EMBEDDING_MODEL=all-minilm
+```
+
+Keep `.env` private. Never commit API keys, passwords, or secret values to GitHub.
+
+### 5. Install and configure Ollama
+
+Download Ollama from:
+
+[https://ollama.com/](https://ollama.com/)
+
+Pull the required models:
 
 ```powershell
 ollama pull qwen2.5:3b
 ollama pull all-minilm
 ```
 
-Set a local secret in `.env` before running:
+Start the Ollama desktop application or run:
 
 ```powershell
-python -c "import secrets; print(secrets.token_hex(32))"
+ollama serve
 ```
 
-Copy the printed value into `.env` as `SECRET_KEY=...`. `AI_PROVIDER=ollama` uses the local model server; no paid API key is required. Start the Ollama desktop app or `ollama serve` before using live chat or indexing. Keep `.env` local; it is ignored by `.gitignore`.
+### 6. Initialize the database
 
 ```powershell
 flask --app run.py db upgrade
+```
+
+### 7. Seed demonstration data
+
+```powershell
 flask --app run.py demo seed
-flask --app run.py admin create-user
-python run.py
 ```
 
-The demo directory uses invented `Demo Provider` records with no real credentials or availability. To enable the **Continue with configured demo patient** button, set `DEMO_LOGIN_ENABLED=true`, `DEMO_LOGIN_EMAIL`, and `DEMO_LOGIN_PASSWORD` in the ignored local `.env`, then register a patient account with those exact credentials. The shortcut only logs into that existing patient account; it never creates or resets a password and is disabled in production. Create an administrator separately with `flask --app run.py admin create-user`; its password is entered through a hidden terminal prompt.
-
-To index the attributed starter summaries and verify a real local embedding/retrieval/chat round trip:
+### 8. Create an administrator
 
 ```powershell
-flask --app run.py db upgrade
+flask --app run.py admin create-user
+```
+
+Follow the terminal prompts to create the administrator account.
+
+### 9. Initialize the medical knowledge base
+
+```powershell
 flask --app run.py knowledge status
 flask --app run.py knowledge seed-curated
 flask --app run.py knowledge status
-flask --app run.py knowledge verify --question "What are some general principles of a healthy diet?"
-python run.py
 ```
 
-`knowledge status` reports reviewed sources compatible with the selected embedding model. `knowledge verify` performs actual local-provider calls and prints the retrieved source metadata and generated answer; it fails clearly when the provider, index, or relevant source is unavailable. Seeding calls the configured provider for actual embeddings.
+Verify the RAG system:
 
-Open <http://127.0.0.1:5000>, register or sign in, and use the sidebar modules. For an offline UI demo without Ollama, set `AI_PROVIDER=mock`; every chat response is explicitly labeled as a fixed placeholder. `AI_PROVIDER=disabled` disables model responses while emergency safety guidance remains available. Provider errors are explicit, and unanswered messages are not saved. To run tests:
+```powershell
+flask --app run.py knowledge verify --question "What are some general principles of a healthy diet?"
+```
+
+### 10. Start the application
+
+```powershell
+py run.py
+```
+
+Open your browser:
+
+[**http://127.0.0.1:5000**](http://127.0.0.1:5000)
+
+Register an account or sign in to explore CareAI.
+
+## 🗂️ Trusted Medical Knowledge Base
+
+The starter knowledge base contains attributed editorial summaries covering general health topics.
+
+Sources include:
+
+- World Health Organization (WHO)
+- NHS
+- MedlinePlus
+- CDC
+- National Health Mission, India
+
+The system uses source-review status and embedding-model compatibility checks before retrieval.
+
+Administrators can ingest documents, review sources, approve eligible content, and remove sources using Flask CLI commands.
+
+**Note:** Editorially reviewed content is not necessarily clinically reviewed. The starter corpus is limited and has not been clinically validated.
+
+## 🔌 Chat API
+
+Chat endpoints require an authenticated session. State-changing requests use CSRF protection.
+
+| Method | Endpoint                  | Purpose                       |
+| ------ | ------------------------- | ----------------------------- |
+| POST   | `/api/chat/message`       | Submit a chat message         |
+| GET    | `/api/chat/sessions`      | List conversations            |
+| POST   | `/api/chat/sessions`      | Create a conversation         |
+| GET    | `/api/chat/sessions/<id>` | Retrieve conversation history |
+| PATCH  | `/api/chat/sessions/<id>` | Rename a conversation         |
+| DELETE | `/api/chat/sessions/<id>` | Delete a conversation         |
+
+The chat message endpoint accepts:
+
+- `message`
+- Optional `session_id`
+- `language` — `en`, `hi`, or `hinglish`
+
+## 🧪 Testing
+
+CareAI includes automated tests for authentication, chat functionality, AI providers, knowledge ingestion, RAG retrieval, and safety logic.
+
+Run the test suite:
 
 ```powershell
 python -m pytest
 ```
 
-For future model changes, create and apply a migration with:
+The project has previously passed **25 chat API tests**. Run the complete suite in your current environment to verify the latest code.
 
-```powershell
-flask --app run.py db migrate -m "Describe schema change"
-flask --app run.py db upgrade
-```
+## 🔐 Security and Privacy
 
-If PowerShell prevents virtual environment activation, either allow the script for the current terminal using `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` or invoke `.\\.venv\\Scripts\\python.exe` directly for each command.
+CareAI includes several application-level safeguards:
 
-## Configuration
+- Werkzeug password hashing.
+- CSRF-protected forms.
+- Login and registration rate limits.
+- HTTP-only session cookies.
+- SameSite=Lax cookie policy.
+- User-specific chat history access.
+- Private report storage with ownership checks.
+- Server-side AI provider credentials.
+- Separate administrator account creation.
+- Emergency and medication safety rules.
 
-| Variable | Purpose | Local default |
-|---|---|---|
-| `APP_ENV` | Selects development or production settings | `development` |
-| `SECRET_KEY` | Signs sessions and CSRF tokens | Random process-local key if unset in development; required in production |
-| `DATABASE_URL` | SQLAlchemy connection string | `sqlite:///careai.db` |
-| `RATELIMIT_STORAGE_URI` | Flask-Limiter storage backend | `memory://` |
-| `SESSION_COOKIE_SECURE` | Sends session cookies only over HTTPS | `false` |
-| `DEMO_LOGIN_ENABLED` | Show the development-only demo patient shortcut | `false` |
-| `DEMO_LOGIN_EMAIL`, `DEMO_LOGIN_PASSWORD` | Credentials for an already-registered demo patient; local `.env` only | unset |
-| `AI_PROVIDER` | `ollama`, `mock`, `disabled`, or optional `openai` | `ollama` in `.env.example` |
-| `OLLAMA_BASE_URL` | Local Ollama URL | `http://127.0.0.1:11434` |
-| `OLLAMA_CHAT_MODEL` | Local chat model | `qwen2.5:3b` |
-| `OLLAMA_EMBEDDING_MODEL` | Local embedding model | `all-minilm` |
-| `OLLAMA_TIMEOUT_SECONDS` | Ollama request timeout | `60` |
-| `OPENAI_API_KEY` | Optional server-side OpenAI credential; never used in `mock` or `ollama` mode | unset |
-| `OPENAI_MODEL` | OpenAI chat-completions model name | `gpt-4o-mini` |
-| `OPENAI_EMBEDDING_MODEL` | OpenAI multilingual embedding model | `text-embedding-3-small` |
-| `OPENAI_TIMEOUT_SECONDS` | Provider request timeout | `30` |
-| `RAG_TOP_K` | Maximum retrieved passages | `4` |
-| `RAG_MIN_SIMILARITY` | Minimum cosine similarity for retrieval | `0.28` |
+Uploaded reports are stored under `instance/private_uploads`, outside the public static directory.
 
-For production, set `APP_ENV=production`, provide a strong secret through the deployment secret manager, enable HTTPS, and configure `RATELIMIT_STORAGE_URI` to a shared service such as Redis. The in-memory rate-limit backend is intended only for local development and single-process testing.
+## ⚠️ Current Limitations
 
-The default setup uses the local Ollama chat and embedding APIs. An optional OpenAI mode is retained for deployments that configure it. Credentials remain server-side and are never sent to the browser. The chat page discloses the selected provider and advises users not to include identifying details.
+CareAI is a development and demonstration prototype.
 
-## Trusted medical retrieval
+- It is not a diagnostic or clinical decision-support system.
+- Symptom safety rules are preliminary and require clinical review.
+- Medical reports are not interpreted or analyzed.
+- The knowledge base is small and not clinically validated.
+- AI responses may contain errors.
+- Provider listings and appointment requests use fictional demo data.
+- Booking requests are not transmitted to real providers.
+- There is no automated email or reminder service.
+- No production security, privacy-law, or regulatory assessment has been completed.
 
-The chat retrieves only active sources with `editorially_reviewed` or `clinically_reviewed` status and embeddings created by the currently configured embedding model. Embeddings are stored in the application database and compared locally with cosine similarity; there is no separate vector database. If the embedding model changes, review/re-index existing sources before they can be retrieved again. Retrieval results include source provenance, and only those retrieved sources are sent to the answer model and rendered as citations. If no passage meets the configured relevance threshold, CareAI acknowledges the gap instead of answering from model knowledge. Emergency and medication safety pathways run before retrieval.
+**Do not use this prototype for real patient care or deploy it for real patient information.**
 
-After applying migrations and starting the selected embedding provider, the starter corpus can be indexed with:
+## 🚀 Future Scope
 
-```powershell
-flask --app run.py knowledge seed-curated
-```
+Potential future development includes:
 
-It contains short, attributed editorial summaries for general health topics and links to WHO, NHS, MedlinePlus, CDC, and an accessible National Health Mission page from India. The direct `mohfw.gov.in` site returned HTTP 403 during source verification, so no direct Ministry page was included. Entries marked `editorially_reviewed` are not clinically reviewed. The UI shows review state beside citations. `mock` mode intentionally does not generate embeddings or retrieve citations.
+- Clinician-reviewed symptom pathways.
+- Real healthcare provider integrations.
+- Appointment and teleconsultation integrations.
+- Secure report interpretation after appropriate clinical validation.
+- Automated reminders.
+- Improved medical knowledge coverage.
+- Production-grade privacy and security assessment.
+- Accessibility and multilingual improvements.
 
-Administrators can ingest a reviewed official-source document using `flask --app run.py knowledge ingest-file --file <local-path> --title <title> --publisher WHO --url <https-url> --version <version>`. Ingestion defaults to `pending_review`; pending sources are not embedded or returned to chat. After reviewing the source, approve it with `flask --app run.py knowledge review --source-id <id> --status editorially_reviewed --reviewed-by <reviewer>`. Only HTTPS URLs on the allowlisted publisher domains are accepted. User uploads are not connected to this trusted corpus; source fetching is not automated. Use `flask --app run.py knowledge list` to inspect provenance/review state and `flask --app run.py knowledge remove --source-id <id>` to remove a source and its vectors.
+Any future health-data sharing must use explicit, scoped consent and server-side authorization.
 
-## Chat API
+## 👨‍💻 Developer
 
-All chat routes require an authenticated session and CSRF protection for state-changing requests. Chat endpoints have per-IP rate limits.
+**Uday Parihar**
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/api/chat/message` | Retrieve reviewed source passages and generate a grounded provider response, or return backend safety/knowledge-gap guidance; accepts `message`, optional `session_id`, and `language` (`en`, `hi`, `hinglish`) |
-| `GET` | `/api/chat/sessions` | List the signed-in user's conversations |
-| `POST` | `/api/chat/sessions` | Create an empty conversation |
-| `GET` | `/api/chat/sessions/<id>` | Read an owned conversation and its messages |
-| `PATCH` | `/api/chat/sessions/<id>` | Rename an owned conversation |
-| `DELETE` | `/api/chat/sessions/<id>` | Delete an owned conversation and its messages |
+B.Tech Computer Science and Engineering Student
 
-If the provider call fails, the API returns a non-success status and does not persist the unanswered user message. Emergency and medication safety responses are generated by backend rules and bypass the model. The emergency phrase checks are preliminary and require clinical review.
+GitHub: [https://github.com/udayparihar-05](https://github.com/udayparihar-05)
 
-## Architecture
+Project Repository: [https://github.com/udayparihar-05/CareAI](https://github.com/udayparihar-05/CareAI)
 
-- `app/__init__.py`: application factory and extension initialization.
-- `app/config.py`, `app/extensions.py`: environment configuration and shared Flask extensions.
-- `app/models/`: SQLAlchemy models for accounts, chat, source knowledge, symptom entries, private reports, demo providers/bookings, consent, and feedback.
-- `app/routes/`: landing, authentication, dashboard, chat API, patient demo modules, and separate administrator routes.
-- `app/services/ai_service.py`: provider-independent local Ollama, deterministic mock, disabled, and optional OpenAI modes.
-- `app/services/medical_document_service.py`, `app/services/retrieval_service.py`: allowlisted source ingestion, review-gated embeddings, and provenance-aware retrieval.
-- `app/services/safety_service.py`: backend emergency detection, medication-change refusal, and response validation.
-- `app/forms.py`: validated CSRF-protected forms.
-- `templates/`: landing, authentication, dashboard, chat, portal modules, and administrator views.
-- `static/css/dashboard.css`, `static/js/dashboard.js`: dashboard-specific styling, mobile navigation, and English/Hindi/Hinglish interface labels.
-- `static/css/chat.css`, `static/js/chat.js`: responsive chat interface, conversation history controls, message interactions, and API client.
-- `static/css/style.css`: shared landing and authentication styling.
-- `knowledge_base/curated_sources.json`: attributed editorial starter summaries; not a clinically validated corpus.
-- `tests/`: automated authentication, chat API, RAG ingestion/retrieval, AI provider-client, and safety tests.
-- `run.py`: local entry point and Flask CLI application target.
+## 📄 License
 
-Schema changes should be made through Flask-Migrate migrations. Do not use `db.create_all()` outside tests.
+No license has currently been specified. All rights are reserved unless a license is added to this repository.
 
-## Current safeguards and limitations
+---
 
-- Passwords are stored as Werkzeug password hashes; the original password is never persisted.
-- Registration requires a 12-character password, and login uses a generic invalid-credentials message.
-- Forms use CSRF protection. Login and registration have basic rate limits.
-- Session cookies are HTTP-only and SameSite=Lax; production cookies require HTTPS.
-- Login redirects are restricted to local paths.
-- Account email addresses are normalized to lowercase.
-- Existing accounts migrate to the patient role; only the administrator CLI can create admin accounts.
-- Users may optionally save a display name, age range, location, and preferred language.
-- Chat history is private to the authenticated user. Messages are stored in the application database until the user deletes their conversation; there is no automated retention or export workflow yet.
-- Chat safety rules are preliminary keyword/phrase checks and have not received clinical review. They may miss warning signs or trigger on a general discussion. They are not a substitute for emergency services or professional triage.
-- AI output is constrained by a system prompt, retrieved untrusted reference excerpts, and a small post-response rule check, but no model guardrail can guarantee safe or correct medical information. Retrieval is based on a small manually curated corpus and has not been clinically validated; relevance thresholds can miss useful sources or return imperfect matches.
-- `mock` responses are fixed placeholders, not generated advice. Ollama mode sends prompts to the configured local server; optional OpenAI mode sends messages and limited context to OpenAI.
-- Uploaded reports are stored under `instance/private_uploads`, outside the public static directory, with owner checks on download and deletion. Extracted PDF text is displayed as-is; there is no clinical interpretation or OCR.
-- Symptom checks are deterministic educational records with independent emergency keyword pathways; they are not medical triage.
-- Provider listings and appointment requests are fictional demo data. Booking requests are local records, not transmitted; a confirmed status is explicitly demo-only.
-- Consent controls record grant/revoke history only. No health data is shared and no reminder service is connected.
-- Admin metrics are aggregate; patient medical records are not visible in the administrator dashboard. Admin accounts must be created with `flask --app run.py admin create-user`.
-- There is no email verification, password reset, MFA, account deletion, audit log, or healthcare-data workflow yet.
-- No production security, clinical safety, privacy-law, or regulatory assessment has been completed. Do not deploy this prototype for real patient use.
-
-## Planned phases
-
-Real provider discovery, appointment integrations, teleconsultation, automatic reminder delivery, report interpretation, clinician-reviewed symptom pathways, and production deployment remain future work. Any future health-data sharing must have server-side authorization and explicit, scoped consent. Clinical review and assessment of applicable Indian privacy, healthcare, and telemedicine obligations are required before launch.
+**CareAI — Making General Health Information More Accessible Through AI.** 💙
