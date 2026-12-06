@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}AI Health Chat — CareAI{% endblock %}
+{% block body_class %}dashboard-page chat-page{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+{% endblock %}
+{% block content %}
+<div class="chat-shell">
+  <aside class="dashboard-sidebar chat-app-sidebar" id="dashboard-sidebar" aria-label="CareAI navigation">
+    <a class="dashboard-brand" href="{{ url_for('main.index') }}" aria-label="CareAI home">
+      <span class="dashboard-brand-mark" aria-hidden="true">+</span>
+      <span>Care<span>AI</span></span>
+    </a>
+    <p class="sidebar-label">WORKSPACE</p>
+    <nav class="dashboard-nav" aria-label="Patient dashboard">
+      <a class="dashboard-nav-link" href="{{ url_for('main.dashboard') }}"><span class="nav-icon" aria-hidden="true">⌂</span><span>Overview</span></a>
+      <a class="dashboard-nav-link active" href="{{ url_for('chat.chat_page') }}" aria-current="page"><span class="nav-icon" aria-hidden="true">✳</span><span>AI Health Chat</span></a>
+      <a class="dashboard-nav-link" href="{{ url_for('portal.symptoms') }}"><span class="nav-icon" aria-hidden="true">⌕</span><span>Symptom Checker</span></a>
+      <a class="dashboard-nav-link" href="{{ url_for('portal.reports') }}"><span class="nav-icon" aria-hidden="true">▤</span><span>Medical Reports</span></a>
+      <a class="dashboard-nav-link" href="{{ url_for('portal.doctors') }}"><span class="nav-icon" aria-hidden="true">⊕</span><span>Find Doctors</span></a>
+      <a class="dashboard-nav-link" href="{{ url_for('portal.appointments') }}"><span class="nav-icon" aria-hidden="true">◷</span><span>Appointments</span></a>
+      <a class="dashboard-nav-link" href="{{ url_for('portal.health_history') }}"><span class="nav-icon" aria-hidden="true">♡</span><span>Health History</span></a>
+      <a class="dashboard-nav-link" href="{{ url_for('portal.privacy') }}"><span class="nav-icon" aria-hidden="true">◇</span><span>Privacy &amp; Consent</span></a>
+      <a class="dashboard-nav-link" href="{{ url_for('portal.settings') }}"><span class="nav-icon" aria-hidden="true">⚙</span><span>Settings</span></a>
+    </nav>
+    <div class="sidebar-safety">
+      <span class="safety-dot" aria-hidden="true"></span>
+      <p>CareAI is not an emergency service. For urgent help, contact local emergency services.</p>
+    </div>
+    <form class="sidebar-signout" action="{{ url_for('auth.logout') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit"><span aria-hidden="true">↪</span><span>Sign out</span></button>
+    </form>
+  </aside>
+
+  <div class="chat-main">
+    <header class="dashboard-topbar chat-topbar">
+      <button class="mobile-menu-button" type="button" aria-label="Open navigation" aria-controls="dashboard-sidebar" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="topbar-context">
+        <span class="topbar-kicker">CAREAI ASSISTANT</span>
+        <span class="topbar-title">AI Health Chat</span>
+      </div>
+      <div class="topbar-actions">
+        <label class="language-control">
+          <span class="sr-only">Response language</span>
+          <span aria-hidden="true">文</span>
+          <select id="chat-language" aria-label="Response language">
+            <option value="en"{% if user.preferred_language == 'en' %} selected{% endif %}>English</option>
+            <option value="hi"{% if user.preferred_language == 'hi' %} selected{% endif %}>हिन्दी</option>
+            <option value="hinglish"{% if user.preferred_language == 'hinglish' %} selected{% endif %}>Hinglish</option>
+          </select>
+        </label>
+        <div class="profile-chip" aria-label="Signed in as {{ user.email }}">
+          <span class="profile-avatar" aria-hidden="true">{{ (user.display_name or user.email)[0]|upper }}</span>
+          <span class="profile-email">{{ user.display_name or user.email }}</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="chat-workspace">
+      <aside class="conversation-sidebar" aria-label="Conversation history">
+        <div class="conversation-sidebar-heading">
+          <div>
+            <p class="section-kicker">YOUR CHATS</p>
+            <h1>Conversations</h1>
+          </div>
+          <button id="new-conversation" class="new-chat-button" type="button" aria-label="Start a new conversation" title="New conversation">＋</button>
+        </div>
+        <div id="conversation-list" class="conversation-list" aria-live="polite">
+          <p class="history-loading">Loading your conversations…</p>
+        </div>
+        <div class="conversation-privacy">
+          <span aria-hidden="true">◇</span>
+          <p>Your chats are private to your account. Delete a conversation any time.</p>
+        </div>
+      </aside>
+
+      <main class="chat-content">
+        <div class="chat-heading-row">
+          <div>
+            <p class="section-kicker">GENERAL HEALTH INFORMATION</p>
+            <h2 id="conversation-title">A space to ask health questions</h2>
+          </div>
+          <div class="chat-heading-actions">
+            <button id="mobile-history-toggle" class="mobile-history-button" type="button" aria-controls="conversation-sidebar" aria-expanded="false">Chats</button>
+            <span class="ai-status{% if not ai_chat_configured or (ai_provider != 'mock' and not indexed_source_count) %} is-unconfigured{% endif %}">
+              <span></span>{% if ai_provider == 'mock' %}DEMO MODE{% elif not ai_chat_configured %}Configuration required{% elif ai_provider == 'ollama' %}Local Ollama configured{% elif not indexed_source_count %}Knowledge base not indexed{% else %}{{ indexed_source_count }} sources indexed{% endif %}
+            </span>
+          </div>
+        </div>
+
+        <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions text">
+          <section class="chat-welcome" id="chat-welcome">
+            <div class="welcome-sparkle" aria-hidden="true">✦</div>
+            <h3>How can I help you understand health information?</h3>
+            <p>Ask a general question. I can explain common health topics, but I can’t diagnose or replace a healthcare professional.</p>
+            <div class="suggested-prompts" aria-label="Suggested questions">
+              <button type="button" class="suggested-prompt">What are the common causes of headaches?</button>
+              <button type="button" class="suggested-prompt">Explain the symptoms of dehydration.</button>
+              <button type="button" class="suggested-prompt">What does a CBC blood test measure?</button>
+              <button type="button" class="suggested-prompt">How can I maintain a healthy lifestyle?</button>
+              <button type="button" class="suggested-prompt">When should I consult a doctor?</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="chat-error" class="chat-error" role="alert" hidden>
+          <p id="chat-error-text"></p>
+          <button id="retry-message" type="button">Retry</button>
+        </div>
+
+        <div id="assistant-loading" class="assistant-loading" role="status" aria-label="CareAI is responding" hidden>
+          <span class="assistant-mini-avatar" aria-hidden="true">✦</span>
+          <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>CareAI is thinking</span>
+        </div>
+
+        <form id="chat-form" class="chat-composer">
+          <label class="sr-only" for="chat-input">Your health question</label>
+          <textarea id="chat-input" name="message" rows="1" maxlength="4000" placeholder="Ask a general health question…" required></textarea>
+          <div class="composer-controls">
+            <span id="character-count">0 / 4000</span>
+            <button id="send-message" type="submit" aria-label="Send message"><span>Send</span><span aria-hidden="true">↑</span></button>
+          </div>
+        </form>
+        <p class="chat-disclosure">{% if ai_provider == 'ollama' %}Messages are sent to the local Ollama server configured by the operator. Avoid names, contact details, or other identifying information.{% elif ai_provider == 'openai' %}Messages are sent to the optional OpenAI API configured by the operator. Avoid names, contact details, or other identifying information.{% elif ai_provider == 'mock' %}DEMO MODE uses a fixed placeholder response; no live AI is called.{% else %}AI is disabled. Safety guidance for detected emergency warning signs remains available.{% endif %}</p>
+        {% if not ai_chat_configured %}
+        {% if ai_provider == 'openai' %}
+        <p class="chat-config-warning" role="status">AI chat needs a server-side OpenAI key. Set <code>OPENAI_API_KEY</code> in the server environment only if using the optional OpenAI provider. Safety guidance for detected emergency warning signs remains available.</p>
+        {% else %}
+        <p class="chat-config-warning" role="status">AI is disabled. Select <code>AI_PROVIDER=mock</code> for a labeled demo, or configure and start Ollama for local AI.</p>
+        {% endif %}
+        {% elif ai_provider == 'mock' %}
+        <p class="chat-config-warning" role="status">DEMO MODE: replies are fixed placeholders and are not AI-generated or medical advice.</p>
+        {% elif not indexed_source_count %}
+        <p class="chat-config-warning" role="status">No reviewed medical sources are indexed for the selected embedding model. Start the selected provider and run <code>flask --app run.py knowledge seed-curated</code>. No grounded answer will be generated without relevant sources.</p>
+        {% endif %}
+        <p class="chat-disclaimer">General information only—not a diagnosis or medical advice. For personal concerns, consult a qualified healthcare professional. For an emergency, contact local emergency services now.</p>
+      </main>
+    </div>
+  </div>
+</div>
+<div class="sidebar-scrim" hidden></div>
+<div id="history-scrim" class="history-scrim" hidden></div>
+{% endblock %}
+{% block page_scripts %}
+  <script src="{{ url_for('static', filename='js/chat.js') }}" defer></script>
+{% endblock %}

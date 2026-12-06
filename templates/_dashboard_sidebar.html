@@ -1,0 +1,34 @@
+<aside class="dashboard-sidebar" id="dashboard-sidebar" aria-label="Dashboard navigation">
+  <a class="dashboard-brand" href="{{ url_for('main.index') }}" aria-label="CareAI home">
+    <span class="dashboard-brand-mark" aria-hidden="true">+</span>
+    <span>Care<span>AI</span></span>
+  </a>
+  <p class="sidebar-label">WORKSPACE</p>
+  <nav class="dashboard-nav" aria-label="Patient dashboard">
+    {% set links = [
+      ('overview', 'Overview', '⌂', 'main.dashboard'),
+      ('chat', 'AI Health Chat', '✳', 'chat.chat_page'),
+      ('symptoms', 'Symptom Checker', '⌕', 'portal.symptoms'),
+      ('reports', 'Medical Reports', '▤', 'portal.reports'),
+      ('doctors', 'Find Doctors', '⊕', 'portal.doctors'),
+      ('appointments', 'Appointments', '◷', 'portal.appointments'),
+      ('history', 'Health History', '♡', 'portal.health_history'),
+      ('privacy', 'Privacy & Consent', '◇', 'portal.privacy'),
+      ('settings', 'Settings', '⚙', 'portal.settings')
+    ] %}
+    {% for key, label, icon, endpoint in links %}
+    <a class="dashboard-nav-link{% if active == key %} active{% endif %}"
+       href="{{ url_for(endpoint) }}"{% if active == key %} aria-current="page"{% endif %}>
+      <span class="nav-icon" aria-hidden="true">{{ icon }}</span><span>{{ label }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+  <div class="sidebar-safety">
+    <span class="safety-dot" aria-hidden="true"></span>
+    <p>CareAI is not an emergency service. For urgent help, contact local emergency services.</p>
+  </div>
+  <form class="sidebar-signout" action="{{ url_for('auth.logout') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit"><span aria-hidden="true">↪</span><span>Sign out</span></button>
+  </form>
+</aside>

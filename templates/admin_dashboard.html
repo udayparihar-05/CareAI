@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Administration — CareAI{% endblock %}
+{% block body_class %}dashboard-page admin-page{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
+{% endblock %}
+{% block content %}
+<main class="admin-main dashboard-content">
+  <header class="admin-header">
+    <div><p class="section-kicker">CAReAI ADMINISTRATION</p><h1>Demo platform overview</h1>
+      <p class="welcome-subtitle">Aggregate demo metrics only. Patient medical records are not shown here.</p>
+    </div>
+    <form action="{{ url_for('auth.logout') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-secondary" type="submit">Sign out</button>
+    </form>
+  </header>
+
+  <section class="admin-metrics">
+    {% for label, value in [('Patient accounts', metrics.patient_accounts), ('Demo booking requests', metrics.demo_appointments), ('Demo provider listings', metrics.demo_doctors), ('Feedback items', metrics.feedback)] %}
+    <article class="portal-panel"><p class="section-kicker">{{ label }}</p><strong>{{ value }}</strong></article>
+    {% endfor %}
+  </section>
+
+  <section class="portal-panel" id="demo-doctors">
+    <h2>Manage demo provider directory</h2>
+    <p class="portal-muted">Only fictional DEMO DOCTOR listings are accepted here. No credentials or availability are verified.</p>
+    <form method="post" action="{{ url_for('admin.create_demo_doctor') }}" class="portal-form admin-doctor-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Demo display name<input name="name" maxlength="120" placeholder="Demo Provider D" required></label>
+      <label>Specialty<input name="specialty" maxlength="100" required></label>
+      <label>Demo clinic<input name="clinic" maxlength="160" placeholder="DEMO CLINIC" required></label>
+      <label>Demo location<input name="location" maxlength="120" placeholder="Demo Location" required></label>
+      <label>Consultation type<select name="consultation_type"><option value="in_person">In person (demo)</option><option value="online">Online (demo)</option></select></label>
+      <button class="button button-primary" type="submit">Add demo listing</button>
+    </form>
+    <div class="portal-record-list">
+      {% for doctor in providers %}
+      <article class="portal-record">
+        <div><span class="portal-badge badge-demo">DEMO ONLY</span><strong>{{ doctor.name }} · {{ doctor.specialty }}</strong>
+          <p>{{ doctor.clinic }} · {{ doctor.location }} · {{ 'Active' if doctor.is_active else 'Hidden' }}</p>
+        </div>
+        <form method="post" action="{{ url_for('admin.toggle_demo_doctor', doctor_id=doctor.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button button-secondary" type="submit">{{ 'Hide listing' if doctor.is_active else 'Restore listing' }}</button>
+        </form>
+      </article>
+      {% else %}<div class="portal-empty">No demo provider entries have been added.</div>{% endfor %}
+    </div>
+  </section>
+
+  <section class="portal-panel" id="demo-requests">
+    <h2>Pending demo booking requests</h2>
+    {% if pending_appointments %}
+    <div class="portal-record-list">
+      {% for appointment in pending_appointments %}
+      <article class="portal-record">
+        <div><span class="portal-badge badge-demo">DEMO REQUEST</span>
+          <strong>{{ appointment.doctor.name }} · {{ appointment.doctor.specialty }}</strong>
+          <p>{{ appointment.starts_at.strftime('%b %d, %Y · %H:%M') }}</p>
+        </div>
+        <form method="post" action="{{ url_for('admin.confirm_demo_appointment', appointment_id=appointment.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button button-secondary" type="submit">Mark confirmed (demo)</button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}<div class="portal-empty">No pending demo requests.</div>{% endif %}
+  </section>
+
+  <section class="portal-panel">
+    <h2>Recent demo feedback</h2>
+    {% if recent_feedback %}
+    <div class="portal-record-list">
+      {% for item in recent_feedback %}
+      <article class="portal-record"><div><strong>Feedback #{{ item.id }}</strong><p>{{ item.message }}</p></div><time>{{ item.created_at.strftime('%b %d, %Y · %H:%M') }}</time></article>
+      {% endfor %}
+    </div>
+    {% else %}<div class="portal-empty">No feedback has been submitted.</div>{% endif %}
+  </section>
+</main>
+{% endblock %}

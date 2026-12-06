@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — CareAI{% endblock %}
+{% block body_class %}dashboard-page{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
+{% endblock %}
+{% block content %}
+<div class="dashboard-shell">
+  <aside class="dashboard-sidebar" id="dashboard-sidebar" aria-label="Dashboard navigation">
+    <a class="dashboard-brand" href="{{ url_for('main.index') }}" aria-label="CareAI home">
+      <span class="dashboard-brand-mark" aria-hidden="true">+</span>
+      <span>Care<span>AI</span></span>
+    </a>
+
+    <p class="sidebar-label" data-i18n="workspace">WORKSPACE</p>
+    <nav class="dashboard-nav" aria-label="Patient dashboard">
+      <a class="dashboard-nav-link active" href="{{ url_for('main.dashboard') }}" aria-current="page">
+        <span class="nav-icon" aria-hidden="true">⌂</span><span data-i18n="overview">Overview</span>
+      </a>
+      {% for label, icon, endpoint in [
+        ("AI Health Chat", "✳", "chat.chat_page"),
+        ("Symptom Checker", "⌕", "portal.symptoms"),
+        ("Medical Reports", "▤", "portal.reports"),
+        ("Find Doctors", "⊕", "portal.doctors"),
+        ("Appointments", "◷", "portal.appointments"),
+        ("Health History", "♡", "portal.health_history"),
+        ("Privacy & Consent", "◇", "portal.privacy"),
+        ("Settings", "⚙", "portal.settings")
+      ] %}
+      <a class="dashboard-nav-link" href="{{ url_for(endpoint) }}">
+        <span class="nav-icon" aria-hidden="true">{{ icon }}</span>
+        <span data-i18n="{{ label|lower|replace(' ', '_')|replace('&', 'and') }}">{{ label }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+
+    <div class="sidebar-safety">
+      <span class="safety-dot" aria-hidden="true"></span>
+      <p data-i18n="safety_note">CareAI is not an emergency service. For urgent help, contact local emergency services.</p>
+    </div>
+
+    <form class="sidebar-signout" action="{{ url_for('auth.logout') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit"><span aria-hidden="true">↪</span><span data-i18n="sign_out">Sign out</span></button>
+    </form>
+  </aside>
+
+  <div class="dashboard-main">
+    <header class="dashboard-topbar">
+      <button class="mobile-menu-button" type="button" aria-label="Open dashboard menu" aria-controls="dashboard-sidebar" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="topbar-context">
+        <span class="topbar-kicker" data-i18n="patient_space">PATIENT SPACE</span>
+        <span class="topbar-title" data-i18n="overview">Overview</span>
+      </div>
+      <div class="topbar-actions">
+        <form class="language-control" method="post" action="{{ url_for('portal.set_language') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <label class="sr-only" for="dashboard-language" data-i18n="language">Language</label>
+          <span aria-hidden="true">文</span>
+          <select id="dashboard-language" name="preferred_language" aria-label="Language" onchange="this.form.submit()">
+            <option value="en"{% if user.preferred_language == 'en' %} selected{% endif %}>English</option>
+            <option value="hi"{% if user.preferred_language == 'hi' %} selected{% endif %}>हिन्दी</option>
+            <option value="hinglish"{% if user.preferred_language == 'hinglish' %} selected{% endif %}>Hinglish</option>
+          </select>
+        </form>
+        <button class="notification-button" type="button" aria-label="Notifications are not available yet" title="Notifications are not available yet" disabled>
+          <span aria-hidden="true">♧</span>
+          <span class="notification-dot" aria-hidden="true"></span>
+        </button>
+        <div class="profile-chip" aria-label="Signed in as {{ user.email }}">
+          <span class="profile-avatar" aria-hidden="true">{{ (user.display_name or user.email)[0]|upper }}</span>
+          <span class="profile-email">{{ user.email }}</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="dashboard-content">
+      <section class="welcome-row">
+        <div>
+          <p class="date-label" data-i18n="your_health_space">YOUR HEALTH SPACE</p>
+          <h1><span data-i18n="welcome_back">Welcome back</span><span class="welcome-comma">,</span> {{ user.display_name or user.email }}</h1>
+          <p class="welcome-subtitle">{{ user.email }} <span class="subtle-separator">·</span> <span data-i18n="welcome_subtitle">Your personal health workspace.</span></p>
+        </div>
+        <div class="privacy-status"><span class="privacy-lock" aria-hidden="true">◇</span><span data-i18n="private_by_default">Private by default</span></div>
+      </section>
+
+      <section class="assistant-banner" aria-labelledby="assistant-title">
+        <div class="assistant-orbit" aria-hidden="true"><span>✦</span></div>
+        <div class="assistant-copy">
+          <span class="card-eyebrow" data-i18n="careai_assistant">CAREAI ASSISTANT</span>
+          <h2 id="assistant-title" data-i18n="assistant_heading">A little more clarity, whenever you need it.</h2>
+          <p data-i18n="assistant_description">Ask general health questions for general information. Availability depends on server-side AI configuration.</p>
+          <a class="button button-primary" href="{{ url_for('chat.chat_page') }}">
+            <span data-i18n="start_conversation">Start a health conversation</span><span aria-hidden="true">→</span>
+          </a>
+        </div>
+        <div class="assistant-tag"><span class="status-pulse"></span><span data-i18n="ai_chat_setup">Check server setup</span></div>
+      </section>
+
+      <section class="section-block" aria-labelledby="quick-actions-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker" data-i18n="get_started">GET STARTED</p>
+            <h2 id="quick-actions-title" data-i18n="quick_actions">Quick actions</h2>
+          </div>
+          <span class="section-hint">Demo tools are available · no real providers are connected</span>
+        </div>
+        <div class="quick-action-grid">
+          <a class="action-card action-violet" href="{{ url_for('portal.symptoms') }}">
+            <span class="action-icon" aria-hidden="true">⌕</span>
+            <span class="action-status">Educational demo</span>
+            <h3>Symptom checker</h3>
+            <p>Organize selected symptoms and view deterministic safety guidance.</p>
+            <span class="action-footer">Open symptom checker <span aria-hidden="true">↗</span></span>
+          </a>
+          <a class="action-card action-blue" href="{{ url_for('portal.reports') }}">
+            <span class="action-icon" aria-hidden="true">▤</span>
+            <span class="action-status">Private storage</span>
+            <h3>Medical reports</h3>
+            <p>Store PDFs and images privately; extracted text is not interpreted.</p>
+            <span class="action-footer">Open reports <span aria-hidden="true">↗</span></span>
+          </a>
+          <a class="action-card action-cyan" href="{{ url_for('portal.doctors') }}">
+            <span class="action-icon" aria-hidden="true">⊕</span>
+            <span class="action-status">Demo directory</span>
+            <h3>Find doctors</h3>
+            <p>Search fictional listings. Real provider data is not connected.</p>
+            <span class="action-footer">Browse demo listings <span aria-hidden="true">↗</span></span>
+          </a>
+        </div>
+      </section>
+
+      <section class="overview-grid" aria-label="Health overview">
+        <article class="overview-panel">
+          <div class="panel-heading">
+            <div><p class="section-kicker" data-i18n="your_schedule">YOUR SCHEDULE</p><h2 data-i18n="upcoming_appointments">Upcoming appointments</h2></div>
+            <span class="panel-icon" aria-hidden="true">◷</span>
+          </div>
+          {% if appointments %}
+          <div class="portal-record-list dashboard-record-list">
+            {% for appointment in appointments %}
+            <article class="portal-record">
+              <div><strong>{{ appointment.doctor.name }} · {{ appointment.doctor.specialty }}</strong>
+                <p>{{ appointment.starts_at.strftime('%b %d, %Y · %H:%M') }} · DEMO BOOKING · {{ appointment.status|upper }}</p>
+              </div>
+            </article>
+            {% endfor %}
+            <a class="button button-secondary" href="{{ url_for('portal.appointments') }}">Manage demo bookings</a>
+          </div>
+          {% else %}
+          <div class="empty-state">
+            <span class="empty-icon" aria-hidden="true">◷</span>
+            <h3>No appointments yet</h3>
+            <p>Demo booking requests will appear here after you create one.</p>
+            <a href="{{ url_for('portal.appointments') }}">Create a demo booking</a>
+          </div>
+          {% endif %}
+        </article>
+        <article class="overview-panel">
+          <div class="panel-heading">
+            <div><p class="section-kicker" data-i18n="your_journey">YOUR JOURNEY</p><h2 data-i18n="recent_activity">Recent health activity</h2></div>
+            <span class="panel-icon" aria-hidden="true">⌁</span>
+          </div>
+          {% if recent_activity %}
+          <div class="portal-record-list dashboard-record-list">
+            {% for entry in recent_activity %}
+            <article class="portal-record">
+              <div><strong>{{ entry.label }}</strong><p>{{ entry.description }}</p></div>
+              <time>{{ entry.created_at.strftime('%b %d, %Y') }}</time>
+            </article>
+            {% endfor %}
+            <a class="button button-secondary" href="{{ url_for('portal.health_history') }}">View health history</a>
+          </div>
+          {% else %}
+          <div class="empty-state">
+            <span class="empty-icon" aria-hidden="true">♡</span>
+            <h3>Nothing to show yet</h3>
+            <p>Your health history is empty. CareAI will show records you choose to save.</p>
+          </div>
+          {% endif %}
+        </article>
+      </section>
+
+      <section class="overview-grid" aria-label="Reports and health profile">
+        <article class="overview-panel">
+          <div class="panel-heading">
+            <div><p class="section-kicker">YOUR RECORDS</p><h2>Recent reports</h2></div>
+            <span class="panel-icon" aria-hidden="true">▤</span>
+          </div>
+          {% if recent_reports %}
+          <div class="portal-record-list dashboard-record-list">
+            {% for report in recent_reports %}
+            <article class="portal-record">
+              <div><strong>{{ report.original_filename }}</strong><p>{{ report.created_at.strftime('%b %d, %Y') }} · {{ report.extraction_status|replace('_', ' ') }}</p></div>
+              <a href="{{ url_for('portal.reports', report=report.id) }}">View</a>
+            </article>
+            {% endfor %}
+            <a class="button button-secondary" href="{{ url_for('portal.reports') }}">View all reports</a>
+          </div>
+          {% else %}
+          <div class="empty-state"><span class="empty-icon" aria-hidden="true">▤</span><h3>No reports yet</h3><p>Reports you choose to upload will appear here.</p><a href="{{ url_for('portal.reports') }}">Open medical reports</a></div>
+          {% endif %}
+        </article>
+        <article class="overview-panel">
+          <div class="panel-heading">
+            <div><p class="section-kicker">YOUR PROFILE</p><h2>Health profile summary</h2></div>
+            <span class="panel-icon" aria-hidden="true">♡</span>
+          </div>
+          {% if profile and (profile.age_range or profile.location) %}
+          <div class="dashboard-profile-summary">
+            <p><span>Age range</span><strong>{{ profile.age_range|replace('_', ' ')|title if profile.age_range else 'Not provided' }}</strong></p>
+            <p><span>Location</span><strong>{{ profile.location or 'Not provided' }}</strong></p>
+            <p><span>Preferred language</span><strong>{{ {'en': 'English', 'hi': 'Hindi', 'hinglish': 'Hinglish'}.get(user.preferred_language, 'English') }}</strong></p>
+          </div>
+          {% else %}
+          <div class="empty-state"><span class="empty-icon" aria-hidden="true">♡</span><h3>No profile details saved</h3><p>You can optionally add an age range and location in settings.</p><a href="{{ url_for('portal.settings') }}">Update settings</a></div>
+          {% endif %}
+        </article>
+      </section>
+
+      <section class="dashboard-disclaimer" aria-label="Medical disclaimer">
+        <span aria-hidden="true">ⓘ</span>
+        <p>CareAI is a software prototype, not a medical service. Symptom guidance is deterministic and educational; report text is not interpreted; provider and booking records are demonstrations only. For medical concerns, consult a qualified healthcare professional.</p>
+      </section>
+    </main>
+  </div>
+</div>
+<div class="sidebar-scrim" hidden></div>
+{% endblock %}
+{% block page_scripts %}
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+{% endblock %}

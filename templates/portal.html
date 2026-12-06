@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — CareAI{% endblock %}
+{% block body_class %}dashboard-page portal-page{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
+{% endblock %}
+{% block content %}
+<div class="dashboard-shell">
+  {% set active = module %}
+  {% include "_dashboard_sidebar.html" %}
+  <div class="dashboard-main">
+    <header class="dashboard-topbar">
+      <button class="mobile-menu-button" type="button" aria-label="Open dashboard menu" aria-controls="dashboard-sidebar" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="topbar-context">
+        <span class="topbar-kicker">PATIENT SPACE</span>
+        <span class="topbar-title">{{ title }}</span>
+      </div>
+      <div class="topbar-actions">
+        <form class="language-control" method="post" action="{{ url_for('portal.set_language') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <label class="sr-only" for="portal-language">Preferred language</label><span aria-hidden="true">文</span>
+          <select id="portal-language" name="preferred_language" aria-label="Preferred language" onchange="this.form.submit()">
+            <option value="en"{% if user.preferred_language == 'en' %} selected{% endif %}>English</option>
+            <option value="hi"{% if user.preferred_language == 'hi' %} selected{% endif %}>हिन्दी</option>
+            <option value="hinglish"{% if user.preferred_language == 'hinglish' %} selected{% endif %}>Hinglish</option>
+          </select>
+        </form>
+        <div class="profile-chip">
+          <span class="profile-avatar" aria-hidden="true">{{ (user.display_name or user.email)[0]|upper }}</span>
+          <span class="profile-email">{{ user.display_name or user.email }}</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="dashboard-content portal-content">
+      <section class="portal-heading">
+        <div>
+          <p class="section-kicker">CAREAI WORKSPACE</p>
+          <h1>{{ title }}</h1>
+          <p class="welcome-subtitle">Private to your account · Use demo features without real patient information.</p>
+        </div>
+      </section>
+
+      {% if module == "symptoms" %}
+      <section class="portal-panel">
+        <div class="portal-notice portal-notice-warning">
+          <strong>Educational demo only.</strong> This tool does not assess or diagnose symptoms.
+          Emergency warning signs bypass ordinary guidance. For an emergency, contact local emergency services now.
+        </div>
+        <form method="post" class="portal-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <fieldset>
+            <legend>What are you experiencing?</legend>
+            <div class="portal-check-grid">
+              {% for key, label in symptoms.items() %}
+              <label class="portal-check{% if key in emergency_symptoms %} portal-check-emergency{% endif %}">
+                <input type="checkbox" name="symptoms" value="{{ key }}">
+                <span>{{ label }}{% if key in emergency_symptoms %}<small>Emergency warning</small>{% endif %}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+          <div class="portal-form-grid">
+            <label>Duration
+              <select name="duration" required>
+                <option value="">Choose duration</option>
+                {% for key, label in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+              </select>
+            </label>
+            <label>Severity (1–10)
+              <input type="number" name="severity" min="1" max="10" required>
+            </label>
+            <label>Age range
+              <select name="age_range" required>
+                <option value="">Choose age range</option>
+                {% for key, label in age_ranges.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+              </select>
+            </label>
+          </div>
+          <label>Relevant context <span class="portal-muted">(optional; avoid names or identifying details)</span>
+            <textarea name="context" rows="3" maxlength="600"></textarea>
+          </label>
+          <button class="button button-primary" type="submit">Show safety guidance</button>
+        </form>
+      </section>
+      <section class="portal-panel">
+        <h2>Recent checks</h2>
+        {% if history %}
+          <div class="portal-record-list">
+            {% for record in history %}
+            <article class="portal-record{% if record.emergency_triggered %} portal-record-alert{% endif %}">
+              <div><strong>{{ record.created_at.strftime('%b %d, %Y · %H:%M') }}</strong>
+                <p>{% for key in record.symptoms %}{{ symptoms.get(key, key) }}{% if not loop.last %}, {% endif %}{% endfor %} · Severity {{ record.severity }}/10</p>
+                <p>{{ record.outcome }}</p>
+              </div>
+              {% if record.emergency_triggered %}<span class="portal-badge badge-alert">Emergency pathway</span>{% endif %}
+            </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="portal-empty">No symptom checks yet. Your history will appear here after a check.</div>
+        {% endif %}
+      </section>
+
+      {% elif module == "reports" %}
+      <section class="portal-panel">
+        <div class="portal-notice">
+          Files are stored outside the public static directory and only you can access them.
+          PDF text extraction is best-effort; images are stored without OCR. CareAI does not interpret report findings.
+        </div>
+        <form method="post" enctype="multipart/form-data" class="portal-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>Upload a report (PDF, PNG, JPG or JPEG · maximum 10 MB)
+            <input type="file" name="report" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required>
+          </label>
+          <button class="button button-primary" type="submit">Upload privately</button>
+        </form>
+      </section>
+      <section class="portal-panel">
+        <h2>Your reports</h2>
+        {% if reports %}
+          <div class="portal-record-list">
+            {% for report in reports %}
+            <article class="portal-record">
+              <div>
+                <strong>{{ report.original_filename }}</strong>
+                <p>Uploaded {{ report.created_at.strftime('%b %d, %Y · %H:%M') }} · {{ report.extraction_status|replace('_', ' ') }}</p>
+                <a href="{{ url_for('portal.reports', report=report.id) }}">View details</a>
+                <a href="{{ url_for('portal.download_report', report_id=report.id) }}">Download</a>
+              </div>
+              <form method="post" action="{{ url_for('portal.delete_report', report_id=report.id) }}" onsubmit="return confirm('Delete this report?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button button-danger" type="submit">Delete</button>
+              </form>
+            </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="portal-empty">No reports uploaded. Your private report list will appear here.</div>
+        {% endif %}
+      </section>
+      {% if selected_report %}
+      <section class="portal-panel">
+        <h2>{{ selected_report.original_filename }}</h2>
+        <p class="portal-muted">Extracted text only—not an interpretation, diagnosis, or verified test result.</p>
+        {% if selected_report.extracted_text %}
+          <pre class="extracted-report-text">{{ selected_report.extracted_text }}</pre>
+        {% else %}
+          <div class="portal-empty">No text was extracted. Images are stored as-is; OCR is not configured.</div>
+        {% endif %}
+        <p class="portal-muted">AI explanation is not available in this prototype.</p>
+      </section>
+      {% endif %}
+
+      {% elif module == "doctors" %}
+      <section class="portal-panel">
+        <div class="portal-notice portal-notice-warning">
+          All listings below are explicitly fictional demo records. There is no live provider directory,
+          verified availability, or real booking.
+        </div>
+        <form method="get" class="portal-filter-form">
+          <label>Doctor name<input name="name" value="{{ filters.name }}" maxlength="100"></label>
+          <label>Specialty<input name="specialty" value="{{ filters.specialty }}" list="specialties" maxlength="100">
+            <datalist id="specialties">{% for specialty in specialties %}<option value="{{ specialty }}">{% endfor %}</datalist>
+          </label>
+          <label>Location<input name="location" value="{{ filters.location }}" list="locations" maxlength="100">
+            <datalist id="locations">{% for location in locations %}<option value="{{ location }}">{% endfor %}</datalist>
+          </label>
+          <label>Consultation
+            <select name="consultation"><option value="">Any type</option>
+              <option value="online"{% if filters.consultation == 'online' %} selected{% endif %}>Online (demo)</option>
+              <option value="in_person"{% if filters.consultation == 'in_person' %} selected{% endif %}>In person (demo)</option>
+            </select>
+          </label>
+          <button class="button button-primary" type="submit">Search</button>
+        </form>
+      </section>
+      {% if doctors %}
+      <section class="portal-doctor-grid">
+        {% for doctor in doctors %}
+        <article class="portal-panel doctor-card">
+          <span class="portal-badge badge-demo">DEMO DOCTOR</span>
+          <h2>{{ doctor.name }}</h2>
+          <p class="doctor-specialty">{{ doctor.specialty }}</p>
+          <p>{{ doctor.qualifications }}</p>
+          <p>{{ doctor.clinic }} · {{ doctor.location }}</p>
+          <p>{{ 'Online (demo)' if doctor.consultation_type == 'online' else 'In person (demo)' }}</p>
+          <a class="button button-secondary" href="{{ url_for('portal.appointments') }}">Request demo booking</a>
+        </article>
+        {% endfor %}
+      </section>
+      {% else %}
+      <section class="portal-panel portal-empty">No demonstration provider records found. An administrator can add clearly labeled demo listings.</section>
+      {% endif %}
+
+      {% elif module == "appointments" %}
+      <section class="portal-panel">
+        <div class="portal-notice portal-notice-warning">
+          <strong>DEMO BOOKING ONLY.</strong> Requests are saved in this local application and are not sent to providers.
+          Confirmed status is for demonstration only. No consultation link or real availability is provided.
+        </div>
+        {% if doctors %}
+        <form method="post" class="portal-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>Demo provider
+            <select name="doctor_id" required><option value="">Choose a demo provider</option>
+              {% for doctor in doctors %}<option value="{{ doctor.id }}">{{ doctor.name }} · {{ doctor.specialty }} · {{ doctor.location }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Demonstration date and time<input type="datetime-local" name="starts_at" min="{{ minimum_datetime }}" required></label>
+          <label>Reason <span class="portal-muted">(optional; avoid identifying information)</span>
+            <textarea name="reason" maxlength="500" rows="2"></textarea>
+          </label>
+          <button class="button button-primary" type="submit">Create demo request</button>
+        </form>
+        {% else %}
+        <div class="portal-empty">No demo provider entries are configured. Run <code>flask --app run.py demo seed</code> to add labeled examples.</div>
+        {% endif %}
+      </section>
+      <section class="portal-panel">
+        <h2>Upcoming demo bookings</h2>
+        {% if upcoming_appointments %}
+        <div class="portal-record-list">
+          {% for appointment in upcoming_appointments %}
+          <article class="portal-record">
+            <div>
+              <strong>{{ appointment.doctor.name }} · {{ appointment.doctor.specialty }}</strong>
+              <p>{{ appointment.starts_at.strftime('%b %d, %Y · %H:%M') }} · {{ appointment.doctor.consultation_type|replace('_', ' ') }}</p>
+              <span class="portal-badge badge-demo">DEMO BOOKING · {{ appointment.status|upper }}{% if appointment.status == 'confirmed' %} (DEMO ONLY){% endif %}</span>
+            </div>
+            {% if appointment.status != 'cancelled' %}
+            <form method="post" action="{{ url_for('portal.cancel_appointment', appointment_id=appointment.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button button-danger" type="submit">Cancel demo request</button>
+            </form>
+            {% endif %}
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}<div class="portal-empty">No upcoming demo booking requests.</div>{% endif %}
+      </section>
+      <section class="portal-panel">
+        <h2>Past and cancelled demo bookings</h2>
+        {% if past_appointments %}
+        <div class="portal-record-list">
+          {% for appointment in past_appointments %}
+          <article class="portal-record">
+            <div>
+              <strong>{{ appointment.doctor.name }} · {{ appointment.doctor.specialty }}</strong>
+              <p>{{ appointment.starts_at.strftime('%b %d, %Y · %H:%M') }}</p>
+              <span class="portal-badge badge-demo">DEMO BOOKING · {{ appointment.status|upper }}</span>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}<div class="portal-empty">No past or cancelled demo bookings.</div>{% endif %}
+      </section>
+
+      {% elif module == "history" %}
+      <section class="portal-panel">
+        {% if entries %}
+        <div class="portal-record-list">
+          {% for entry in entries %}
+          <article class="portal-record">
+            <div><span class="portal-badge">{{ entry.category }}</span><strong>{{ entry.description }}</strong></div>
+            <time>{{ entry.created_at.strftime('%b %d, %Y · %H:%M') }}</time>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}<div class="portal-empty">No health activity is saved yet. Your records will appear here as you use the demo modules.</div>{% endif %}
+      </section>
+
+      {% elif module == "privacy" %}
+      <section class="portal-panel">
+        <div class="portal-notice">Permissions are ungranted by default. Granting a preference only records your choice; no sharing or reminder integration is connected.</div>
+        <div class="portal-record-list">
+          {% for key, details in purposes.items() %}
+          <article class="portal-record consent-record">
+            <div><h2>{{ details[0] }}</h2><p>{{ details[1] }}</p>
+              <span class="portal-badge{% if consents.get(key, false) %} badge-enabled{% endif %}">{{ 'Granted' if consents.get(key, false) else 'Not granted' }}</span>
+            </div>
+            <div class="portal-inline-actions">
+              <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="category" value="{{ key }}"><input type="hidden" name="action" value="grant"><button class="button button-secondary" type="submit">Grant</button></form>
+              <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="category" value="{{ key }}"><input type="hidden" name="action" value="revoke"><button class="button button-danger" type="submit">Revoke</button></form>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+      <section class="portal-panel">
+        <h2>Consent history</h2>
+        {% if events %}
+        <div class="portal-record-list">
+          {% for event in events %}
+          <article class="portal-record"><span>{{ purposes[event.category][0] if event.category in purposes else event.category }}</span><strong>{{ 'Granted' if event.granted else 'Revoked' }}</strong><time>{{ event.created_at.strftime('%b %d, %Y · %H:%M') }}</time></article>
+          {% endfor %}
+        </div>
+        {% else %}<div class="portal-empty">No consent changes have been recorded.</div>{% endif %}
+      </section>
+
+      {% elif module == "settings" %}
+      <section class="portal-panel">
+        <form method="post" class="portal-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>Display name<input name="display_name" maxlength="80" value="{{ user.display_name or '' }}"></label>
+          <label>Email address<input value="{{ user.email }}" disabled></label>
+          <label>Preferred language
+            <select name="preferred_language">
+              <option value="en"{% if user.preferred_language == 'en' %} selected{% endif %}>English</option>
+              <option value="hi"{% if user.preferred_language == 'hi' %} selected{% endif %}>हिन्दी</option>
+              <option value="hinglish"{% if user.preferred_language == 'hinglish' %} selected{% endif %}>Hinglish</option>
+            </select>
+          </label>
+          <label>Age range <span class="portal-muted">(optional)</span>
+            <select name="age_range"><option value="">Not provided</option>
+              {% for key, label in age_ranges.items() %}<option value="{{ key }}"{% if profile and profile.age_range == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Location <span class="portal-muted">(optional; used only for demo search)</span>
+            <input name="location" maxlength="120" value="{{ profile.location if profile else '' }}">
+          </label>
+          <button class="button button-primary" type="submit">Save settings</button>
+        </form>
+      </section>
+      <section class="portal-panel">
+        <h2>Account actions</h2>
+        <p>Passwords are stored as salted hashes. Use sign out to end this session.</p>
+        <a class="button button-secondary" href="{{ url_for('portal.feedback') }}">Send demo feedback</a>
+      </section>
+
+      {% elif module == "feedback" %}
+      <section class="portal-panel">
+        <p>Feedback is stored for this prototype and may be visible to the administrator. Do not include health details or personal identifiers.</p>
+        <form method="post" class="portal-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>Feedback<textarea name="message" rows="5" maxlength="1000" required></textarea></label>
+          <button class="button button-primary" type="submit">Submit feedback</button>
+        </form>
+      </section>
+      {% endif %}
+    </main>
+  </div>
+</div>
+<div class="sidebar-scrim" hidden></div>
+{% endblock %}
+{% block page_scripts %}
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+{% endblock %}
